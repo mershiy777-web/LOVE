@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>I love you</title>
+<meta name="claude:search" content="An animated greeting where a red heart assembles from the words I love you on a black background. A kissing couple drawn with small heart symbols then appears below it. Tap to replay this romantic animated card.">
+<style>
+    :root { box-sizing: border-box; color-scheme: dark; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas tabindex="0" aria-label="Сердце из надписей. Нажмите, чтобы повторить."></canvas>
+<script>
+const TEXT = "I love you";   // надпись
+const COLOR = "#ff1e2d";     // цвет
+const SIZE = 17;             // размер текста
+const GAP = 6;               // промежуток между надписями
+const BOY = COLOR;             // цвет мальчика
+const GIRL = "#ff7a9c";        // цвет девочки
+const W = 1080, H = 1700, CY = 500, S = 29, PAD = 8;
+
+const canvas = document.querySelector("canvas");
+const ctx = canvas.getContext("2d");
+const font = `bold ${SIZE}px Arial, sans-serif`;
+ctx.font = font;
+const TW = ctx.measureText(TEXT).width;
+
+// контур сердца
+const path = new Path2D();
+let minY = H, maxY = 0;
+for (let i = 0; i < 1000; i++) {
+  const t = i * Math.PI / 500;
+  const x = W / 2 + 16 * Math.sin(t) ** 3 * S;
+  const y = CY - (13 * Math.cos(t) - 5 * Math.cos(2 * t)
+          - 2 * Math.cos(3 * t) - Math.cos(4 * t) + 2.6) * S;
+  path.lineTo(x, y);
+  minY = Math.min(minY, y);
+  maxY = Math.max(maxY, y);
+}
+const inside = (x, y) => ctx.isPointInPath(path, x, y);
+
+// каждая строка растягивается точно от края до края сердца
+const words = [];
+let tipDone = false;
+function fillSpan(from, to, y) {
+  const length = to - from;
+  if (length < TW * 0.5) {
+    if (y > CY && !tipDone) {
+      words.push({ left: W / 2 - TW * 0.3, y, w: TW * 0.6, edge: true });
+      tipDone = true;
+    }
+    return;
+  }
+  const n = Math.max(1, Math.round((length + GAP) / (TW + GAP)));
+  const w = (length - (n - 1) * GAP) / n;
+  for (let i = 0; i < n; i++) {
+    const left = from + i * (w + GAP), x = left + w / 2;
+    const edge = i === 0 || i === n - 1 || !inside(x, y - SIZE * 1.5) || !inside(x, y + SIZE * 1.5);
+    words.push({ left, y, w, edge });
+  }
+}
+for (let y = minY + SIZE / 2; y < maxY; y += SIZE) {
+  let from = null;
+  for (let x = 0; x <= W; x++) {
+    const ok = x < W && inside(x, y);
+    if (ok && from === null) from = x;
+    if (!ok && from !== null) { fillSpan(from, x, y); from = null; }
+  }
+}
+
+// сначала контур снизу вверх, потом середина
+const outline = words.filter(v => v.edge).sort((a, b) => b.y - a.y);
+const inner = words.filter(v => !v.edge).sort(() => Math.random() - 0.5);
+outline.forEach((v, k) => v.t = 0.2 + 2.5 * (k / (outline.length - 1)) ** 0.65);
+inner.forEach((v, k) => v.t = 2.75 + 2.85 * (k / (inner.length - 1)) ** 0.6);
+
+// мальчик целует девочку: рисуем силуэт и заполняем его сердечками
+const CELL = 13, FW = 600, FH = 720, FX = 224, FY = 960;
+const mask = document.createElement("canvas");
+mask.width = FW; mask.height = FH;
+const m = mask.getContext("2d");
+m.lineCap = m.lineJoin = "round";
+const use = c => m.fillStyle = m.strokeStyle = c;
+const circle = (x, y, r) => { m.beginPath(); m.arc(x, y, r, 0, 7); m.fill(); };
+const shape = d => m.fill(new Path2D(d));
+const limb = (width, d) => { m.lineWidth = width; m.stroke(new Path2D(d)); };
+
+// девочка (на маске синим), чуть сдвинута к мальчику
+m.translate(-12, 0);
+use("blue");
+circle(374, 158, 56);
+shape("M345 105 C420 75 462 140 455 215 C455 260 475 285 500 290 C450 320 402 275 400 200 Z");
+shape("M325 135 L305 163 L322 168 L306 176 L332 200 Z");
+shape("M354 200 L392 200 L396 250 L352 250 Z");
+shape("M337 245 Q375 230 416 250 L394 385 L346 385 Z");
+shape("M346 372 L394 372 Q420 480 482 565 Q376 602 270 565 Q326 480 346 372 Z");
+limb(30, "M352 570 L350 690 L325 695");
+limb(30, "M398 565 L425 645 L495 605");
+
+m.translate(12, 0);
+// мальчик (на маске красным)
+use("red");
+circle(234, 128, 64);
+shape("M168 135 C145 40 255 30 305 88 L268 98 L190 172 Z");
+shape("M288 108 L314 146 L296 150 L308 163 L286 188 Z");
+shape("M205 172 L260 176 L270 235 L200 235 Z");
+shape("M148 265 Q164 218 234 220 Q294 224 298 285 L272 440 L170 440 Z");
+limb(56, "M194 430 L182 560 L178 685");
+limb(56, "M246 430 L260 560 L264 685");
+limb(28, "M180 695 L214 695");
+limb(28, "M264 695 L298 695");
+limb(34, "M200 275 L262 362 L372 362");
+
+// рука девочки на плече мальчика
+m.translate(-12, 0);
+use("blue");
+limb(24, "M392 262 Q320 305 222 245");
+
+const pixels = m.getImageData(0, 0, FW, FH).data;
+const figure = [];
+for (let y = CELL / 2; y < FH; y += CELL) {
+  for (let x = CELL / 2; x < FW; x += CELL) {
+    const i = (Math.floor(y) * FW + Math.floor(x)) * 4;
+    if (pixels[i + 3] < 128) continue;
+    figure.push({
+      x: FX + x, y: FY + y,
+      girl: pixels[i + 2] > pixels[i],
+      t: 5.7 + 2.3 * (1 - y / FH) + Math.random() * 0.2   // снизу вверх
+    });
+  }
+}
+const END = 8.7;
+
+function symbol(color) {
+  const c = document.createElement("canvas");
+  c.width = c.height = Math.ceil((CELL + PAD * 2) * scale);
+  const g = c.getContext("2d");
+  g.scale(scale, scale);
+  g.font = `${CELL * 1.45}px Arial, sans-serif`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillStyle = g.shadowColor = color;
+  g.shadowBlur = 4 * scale;
+  g.fillText("\u2665\uFE0E", PAD + CELL / 2, PAD + CELL / 2);
+  return c;
+}
+
+// картинка надписи со свечением
+let scale, img, boyImg, girlImg;
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = canvas.clientWidth * dpr;
+  canvas.height = canvas.clientHeight * dpr;
+  scale = Math.min(canvas.width / W, canvas.height / H);
+  img = document.createElement("canvas");
+  img.width = Math.ceil((TW + PAD * 2) * scale);
+  img.height = Math.ceil((SIZE + PAD * 2) * scale);
+  const g = img.getContext("2d");
+  g.scale(scale, scale);
+  g.font = font;
+  g.textBaseline = "middle";
+  g.fillStyle = g.shadowColor = COLOR;
+  g.shadowBlur = 6 * scale;
+  g.fillText(TEXT, PAD, PAD + SIZE / 2);
+  g.shadowBlur = 0;
+  g.fillText(TEXT, PAD, PAD + SIZE / 2);
+  boyImg = symbol(BOY);
+  girlImg = symbol(GIRL);
+}
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let start, raf;
+
+function frame() {
+  const t = calm ? END : (performance.now() - start) / 1000;
+  const ox = (canvas.width - W * scale) / 2;
+  const oy = (canvas.height - H * scale) / 2;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (const v of words) {
+    const alpha = Math.min(1, (t - v.t) / 0.35);
+    if (alpha <= 0) continue;
+    const sx = v.w / TW;
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(img,
+      ox + (v.left - PAD * sx) * scale,
+      oy + (v.y - SIZE / 2 - PAD) * scale,
+      img.width * sx, img.height);
+  }
+  for (const f of figure) {
+    const alpha = Math.min(1, (t - f.t) / 0.35);
+    if (alpha <= 0) continue;
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(f.girl ? girlImg : boyImg,
+      ox + (f.x - CELL / 2 - PAD) * scale,
+      oy + (f.y - CELL / 2 - PAD) * scale);
+  }
+  ctx.globalAlpha = 1;
+  // когда всё собрано, картинка замирает
+  if (t < END) raf = requestAnimationFrame(frame);
+}
+
+function redraw() {
+  cancelAnimationFrame(raf);
+  raf = requestAnimationFrame(frame);
+}
+function play() {
+  start = performance.now();
+  redraw();
+}
+addEventListener("resize", () => { resize(); redraw(); });
+canvas.addEventListener("click", play);
+canvas.addEventListener("keydown", play);
+resize();
+play();
+</script>
+</body>
+</html>
